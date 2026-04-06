@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Open House Scheduler</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Serif+Display&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #F7F5F0;
+      --surface: #FFFFFF;
+      --surface2: #F0EDE7;
+      --border: #E2DDD6;
+      --border2: #CCC8C0;
+      --text: #1A1814;
+      --text2: #6B6760;
+      --text3: #9B9890;
+      --accent: #2C5F2E;
+      --accent-light: #EAF2EB;
+      --accent-text: #1A3D1B;
+      --warn: #92400E;
+      --warn-bg: #FEF3C7;
+      --danger: #991B1B;
+      --danger-bg: #FEE2E2;
+      --info: #1E40AF;
+      --info-bg: #EFF6FF;
+      --radius: 12px;
+      --radius-sm: 8px;
+    }
+
+    html { font-size: 16px; }
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* NAV */
+    nav {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 60px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .nav-logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'DM Serif Display', serif;
+      font-size: 1.2rem;
+      color: var(--accent);
+    }
+    .nav-logo svg { width: 28px; height: 28px; }
+    .nav-badge {
+      font-family: 'DM Sans', sans-serif;
+      font-size: 11px;
+      font-weight: 500;
+      background: var(--accent-light);
+      color: var(--accent-text);
+      padding: 3px 8px;
+      border-radius: 99px;
+    }
+
+    /* LAYOUT */
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 2.5rem 1.5rem;
+    }
+
+    /* HERO */
+    .hero {
+      text-align: center;
+      margin-bottom: 3rem;
+    }
+    .hero h1 {
+      font-family: 'DM Serif Display', serif;
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      font-weight: 400;
+      color: var(--text);
+      line-height: 1.2;
+      margin-bottom: 0.75rem;
+    }
+    .hero h1 em {
+      font-style: italic;
+      color: var(--accent);
+    }
+    .hero p {
+      font-size: 1.05rem;
+      color: var(--text2);
+      max-width: 500px;
+      margin: 0 auto;
+      line-height: 1.6;
+    }
+
+    /* INPUT PANEL */
+    .input-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 2rem;
+      margin-bottom: 2rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .input-panel h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 1.25rem;
+      color: var(--text);
+    }
+
+    .address-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 1.25rem;
+    }
+    .address-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .address-num {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text2);
+      flex-shrink: 0;
+    }
+    .address-input {
+      flex: 1;
+      height: 42px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0 14px;
+      font-size: 14px;
+      font-family: 'DM Sans', sans-serif;
+      color: var(--text);
+      background: var(--surface);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .address-input:focus { border-color: var(--accent); }
+    .address-input::placeholder { color: var(--text3); }
+
+    .btn-remove {
+      width: 32px;
+      height: 32px;
+      border: none;
+      background: none;
+      cursor: pointer;
+      color: var(--text3);
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: color 0.15s, background 0.15s;
+      flex-shrink: 0;
+    }
+    .btn-remove:hover { color: var(--danger); background: var(--danger-bg); }
+    .btn-remove svg { width: 16px; height: 16px; }
+
+    .add-address-btn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border: 1px dashed var(--border2);
+      border-radius: var(--radius-sm);
+      background: none;
+      cursor: pointer;
+      font-size: 13px;
+      font-family: 'DM Sans', sans-serif;
+      color: var(--text2);
+      transition: all 0.15s;
+      width: 100%;
+      justify-content: center;
+    }
+    .add-address-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
+    .add-address-btn svg { width: 14px; height: 14px; }
+
+    .preferences-row {
+      margin-top: 1.25rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+    }
+    .preferences-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text2);
+      margin-bottom: 8px;
+      display: block;
+    }
+    .preferences-input {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      font-size: 14px;
+      font-family: 'DM Sans', sans-serif;
+      color: var(--text);
+      background: var(--surface);
+      outline: none;
+      resize: vertical;
+      min-height: 70px;
+      transition: border-color 0.15s;
+    }
+    .preferences-input:focus { border-color: var(--accent); }
+    .preferences-input::placeholder { color: var(--text3); }
+
+    .submit-row {
+      margin-top: 1.5rem;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .btn-primary {
+      padding: 12px 28px;
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-size: 15px;
+      font-weight: 600;
+      font-family: 'DM Sans', sans-serif;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .btn-primary:hover { background: #244f26; }
+    .btn-primary:active { transform: scale(0.98); }
+    .btn-primary:disabled { background: var(--border2); cursor: not-allowed; transform: none; }
+    .btn-primary svg { width: 16px; height: 16px; }
+
+    .btn-secondary {
+      padding: 12px 20px;
+      background: var(--surface);
+      color: var(--text2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 14px;
+      font-family: 'DM Sans', sans-serif;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-secondary:hover { background: var(--surface2); color: var(--text); }
+
+    .status-text {
+      font-size: 13px;
+      color: var(--text2);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* LOADING */
+    .loading-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 3rem 2rem;
+      text-align: center;
+      display: none;
+    }
+    .loading-panel.show { display: block; }
+    .spinner {
+      width: 40px;
+      height: 40px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 1rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-panel h3 { font-size: 1.1rem; font-weight: 500; margin-bottom: 0.5rem; }
+    .loading-panel p { font-size: 14px; color: var(--text2); }
+    .loading-steps { margin-top: 1.5rem; text-align: left; max-width: 280px; margin-left: auto; margin-right: auto; }
+    .loading-step { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 13px; color: var(--text3); }
+    .loading-step.done { color: var(--accent); }
+    .loading-step.active { color: var(--text); font-weight: 500; }
+    .step-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border2); flex-shrink: 0; }
+    .loading-step.done .step-dot { background: var(--accent); }
+    .loading-step.active .step-dot { background: var(--text); animation: pulse 1s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    /* RESULTS */
+    #results { display: none; }
+    #results.show { display: block; }
+
+    .results-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    @media (max-width: 768px) {
+      .results-grid { grid-template-columns: 1fr; }
+    }
+
+    .results-section-title {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text3);
+      margin-bottom: 1rem;
+    }
+
+    /* SUMMARY CARD */
+    .summary-card {
+      background: var(--accent-light);
+      border: 1px solid rgba(44, 95, 46, 0.2);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .summary-card p { font-size: 15px; color: var(--accent-text); line-height: 1.6; }
+
+    /* STATS ROW */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 1.5rem;
+    }
+    @media (max-width: 640px) { .stats-row { grid-template-columns: repeat(2, 1fr); } }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 1rem 1.25rem;
+    }
+    .stat-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+    .stat-val { font-size: 1.75rem; font-weight: 300; color: var(--text); font-family: 'DM Serif Display', serif; }
+
+    /* MAP - Leaflet */
+    #map {
+      width: 100%;
+      height: 380px;
+      background: var(--surface2);
+      border-radius: 0 0 var(--radius) var(--radius);
+    }
+    .leaflet-popup-content-wrapper {
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      border-radius: 8px !important;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.12) !important;
+    }
+    .leaflet-popup-content { margin: 10px 14px; line-height: 1.5; }
+    .map-placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 380px;
+      color: var(--text3);
+      font-size: 13px;
+    }
+    .map-placeholder svg { width: 40px; height: 40px; margin-bottom: 8px; opacity: 0.4; }
+
+    /* SCHEDULE */
+    .schedule-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .schedule-card-header {
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .schedule-card-header h3 { font-size: 14px; font-weight: 600; }
+    .schedule-body { padding: 1.25rem; display: flex; flex-direction: column; gap: 1.5rem; }
+
+    .day-block {}
+    .day-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text2);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .day-label::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .visit-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      margin-bottom: 8px;
+      position: relative;
+      transition: box-shadow 0.15s;
+    }
+    .visit-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    .visit-card.highlight {
+      border-color: rgba(44, 95, 46, 0.4);
+      background: rgba(234, 242, 235, 0.3);
+    }
+    .visit-card.conflict { border-color: rgba(146, 64, 14, 0.4); }
+
+    .visit-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 6px; }
+    .visit-addr { font-size: 14px; font-weight: 600; color: var(--text); line-height: 1.3; }
+    .visit-time { font-size: 13px; color: var(--accent); white-space: nowrap; font-weight: 500; }
+    .visit-note { font-size: 13px; color: var(--text2); line-height: 1.5; }
+
+    .badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .badge {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 99px;
+      font-weight: 500;
+    }
+    .badge-highlight { background: var(--accent-light); color: var(--accent-text); }
+    .badge-conflict { background: var(--warn-bg); color: var(--warn); }
+    .badge-realtor {
+      background: var(--info-bg);
+      color: var(--info);
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .badge-realtor:hover { background: #DBEAFE; }
+
+    .route-tip {
+      font-size: 12px;
+      color: var(--text2);
+      background: var(--surface2);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      margin-top: 2px;
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+    }
+    .route-tip svg { width: 14px; height: 14px; flex-shrink: 0; margin-top: 1px; color: var(--text3); }
+
+    /* NO OPEN HOUSES */
+    .no-oh-list { display: flex; flex-direction: column; gap: 8px; }
+    .no-oh-item {
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      color: var(--text2);
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .no-oh-item svg { width: 14px; height: 14px; flex-shrink: 0; margin-top: 1px; color: var(--text3); }
+
+    /* TIPS */
+    .tips-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem 1.5rem;
+    }
+    .tips-card h3 { font-size: 14px; font-weight: 600; margin-bottom: 12px; }
+    .tip-item { display: flex; gap: 10px; font-size: 13px; color: var(--text2); line-height: 1.5; padding: 6px 0; }
+    .tip-num { font-weight: 600; color: var(--accent); flex-shrink: 0; min-width: 18px; }
+
+    /* ERROR */
+    .error-banner {
+      background: var(--danger-bg);
+      border: 1px solid rgba(153, 27, 27, 0.2);
+      border-radius: var(--radius-sm);
+      padding: 12px 16px;
+      font-size: 14px;
+      color: var(--danger);
+      display: none;
+      margin-top: 1rem;
+    }
+    .error-banner.show { display: block; }
+
+    /* FOOTER */
+    footer {
+      text-align: center;
+      padding: 2rem;
+      font-size: 12px;
+      color: var(--text3);
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-logo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1H4a1 1 0 01-1-1V9.5z"/>
+      <path d="M9 21V12h6v9"/>
+    </svg>
+    Open House Scheduler
+  </div>
+  <span class="nav-badge">Powered by Claude AI</span>
+</nav>
+
+<div class="container">
+  <div class="hero">
+    <h1>Plan your <em>perfect</em><br>open house day</h1>
+    <p>Enter addresses, get an AI-organized schedule with a map, conflict alerts, and driving route.</p>
+  </div>
+
+  <!-- INPUT PANEL -->
+  <div class="input-panel">
+    <h2>Enter home addresses</h2>
+    <div class="address-list" id="address-list">
+      <div class="address-row" data-index="0">
+        <div class="address-num">1</div>
+        <input type="text" class="address-input" placeholder="123 Main St, Chicago, IL 60601" autocomplete="off">
+        <button class="btn-remove" onclick="removeAddress(this)" title="Remove">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+    <button class="add-address-btn" onclick="addAddress()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+      Add another address
+    </button>
+
+    <div class="preferences-row">
+      <label class="preferences-label">Your priorities <span style="font-weight:400;color:var(--text3)">(optional)</span></label>
+      <textarea class="preferences-input" id="preferences" placeholder="e.g. 3+ bedrooms, under $600k, garage, near good schools, not a condo..."></textarea>
+    </div>
+
+    <div class="submit-row">
+      <button class="btn-primary" id="submit-btn" onclick="submitSchedule()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6l4-4 4 4M12 2v13"/><path d="M3 18h18l-1.5 3H4.5L3 18z"/></svg>
+        Build my schedule
+      </button>
+      <button class="btn-secondary" onclick="loadExample()">Try example</button>
+      <span class="status-text" id="status-text"></span>
+    </div>
+    <div class="error-banner" id="error-banner"></div>
+  </div>
+
+  <!-- LOADING -->
+  <div class="loading-panel" id="loading-panel">
+    <div class="spinner"></div>
+    <h3>Building your schedule…</h3>
+    <p>Looking up open house times and organizing your visits</p>
+    <div class="loading-steps">
+      <div class="loading-step active" id="step-1"><div class="step-dot"></div>Looking up listings on Realtor.com</div>
+      <div class="loading-step" id="step-2"><div class="step-dot"></div>Extracting open house times</div>
+      <div class="loading-step" id="step-3"><div class="step-dot"></div>Generating optimized schedule</div>
+      <div class="loading-step" id="step-4"><div class="step-dot"></div>Plotting map & route</div>
+    </div>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="results">
+    <div class="summary-card" id="summary-card"></div>
+
+    <div class="stats-row" id="stats-row"></div>
+
+    <div class="results-grid">
+      <!-- MAP -->
+      <div class="map-card">
+        <div class="map-card-header">
+          <h3>Map &amp; route</h3>
+          <span id="map-note" style="font-size:12px;color:var(--text3)"></span>
+        </div>
+        <div id="map">
+          <div class="map-placeholder">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+            <p>Map will appear after building your schedule</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- SCHEDULE -->
+      <div class="schedule-card" id="schedule-card">
+        <div class="schedule-card-header">
+          <h3>Day-by-day schedule</h3>
+        </div>
+        <div class="schedule-body" id="schedule-body"></div>
+      </div>
+    </div>
+
+    <!-- NO OPEN HOUSE -->
+    <div id="no-oh-section" style="margin-bottom:1.5rem;display:none;">
+      <p class="results-section-title">No open house scheduled</p>
+      <div class="no-oh-list" id="no-oh-list"></div>
+    </div>
+
+    <!-- TIPS -->
+    <div class="tips-card" id="tips-card" style="display:none;">
+      <h3>Tips for your visits</h3>
+      <div id="tips-list"></div>
+    </div>
+  </div>
+</div>
+
+<footer>Open House Scheduler · Data sourced from Realtor.com · Schedule organized by Claude AI</footer>
+
+<script>
+let currentListings = [];
+let map = null;
+let markers = [];
+
+// ---- ADDRESS INPUT ----
+function addAddress() {
+  const list = document.getElementById('address-list');
+  const count = list.children.length;
+  if (count >= 10) {
+    showStatus('Maximum 10 addresses.'); return;
+  }
+  const row = document.createElement('div');
+  row.className = 'address-row';
+  row.setAttribute('data-index', count);
+  row.innerHTML = `
+    <div class="address-num">${count + 1}</div>
+    <input type="text" class="address-input" placeholder="123 Main St, Chicago, IL 60601" autocomplete="off">
+    <button class="btn-remove" onclick="removeAddress(this)" title="Remove">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+    </button>`;
+  list.appendChild(row);
+  row.querySelector('input').focus();
+}
+
+function removeAddress(btn) {
+  const list = document.getElementById('address-list');
+  if (list.children.length <= 1) { btn.closest('.address-row').querySelector('input').value = ''; return; }
+  btn.closest('.address-row').remove();
+  renumberAddresses();
+}
+
+function renumberAddresses() {
+  document.querySelectorAll('.address-row').forEach((row, i) => {
+    row.querySelector('.address-num').textContent = i + 1;
+  });
+}
+
+function getAddresses() {
+  return [...document.querySelectorAll('.address-input')]
+    .map(i => i.value.trim())
+    .filter(Boolean);
+}
+
+function loadExample() {
+  const examples = [
+    '6120 W School St, Chicago, IL, 60634',
+    '1217 N Mason Ave, Chicago, IL, 60651',
+    '850 N Lake Shore Dr Apt 508, Chicago, IL, 60611',
+    '1800 N Milwaukee Ave, Chicago, IL 60647',
+  ];
+  const list = document.getElementById('address-list');
+  list.innerHTML = '';
+  examples.forEach((addr, i) => {
+    const row = document.createElement('div');
+    row.className = 'address-row';
+    row.innerHTML = `
+      <div class="address-num">${i + 1}</div>
+      <input type="text" class="address-input" value="${addr}">
+      <button class="btn-remove" onclick="removeAddress(this)" title="Remove">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>`;
+    list.appendChild(row);
+  });
+  document.getElementById('preferences').value = '3+ bedrooms, budget under $700k, parking preferred, not a condo';
+}
+
+// ---- SUBMIT ----
+async function submitSchedule() {
+  const addresses = getAddresses();
+  if (!addresses.length) { showError('Please enter at least one address.'); return; }
+
+  showError('');
+  setLoading(true);
+
+  try {
+    advanceStep(1);
+    await delay(600);
+    advanceStep(2);
+
+    const resp = await fetch('/api/schedule', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        addresses,
+        preferences: document.getElementById('preferences').value
+      })
+    });
+
+    advanceStep(3);
+    const data = await resp.json();
+
+    if (!resp.ok) throw new Error(data.error || 'Request failed');
+
+    currentListings = data.listings || [];
+
+    advanceStep(4);
+    await delay(400);
+
+    setLoading(false);
+    renderResults(data);
+
+  } catch (err) {
+    setLoading(false);
+    showError(err.message || 'Something went wrong. Please try again.');
+  }
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+let currentStep = 0;
+function advanceStep(n) {
+  for (let i = 1; i <= 4; i++) {
+    const el = document.getElementById(`step-${i}`);
+    if (!el) continue;
+    el.classList.remove('done', 'active');
+    if (i < n) el.classList.add('done');
+    else if (i === n) el.classList.add('active');
+  }
+}
+
+// ---- RENDER ----
+function renderResults(data) {
+  const { schedule, listings } = data;
+
+  document.getElementById('results').style.display = 'block';
+  document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  // Summary
+  const summary = document.getElementById('summary-card');
+  summary.innerHTML = `<p>${schedule?.summary || 'Your schedule is ready.'}</p>`;
+
+  // Stats
+  const withOH = listings.filter(l => l.openHouses?.length > 0).length;
+  const totalVisits = (schedule?.days || []).reduce((s, d) => s + d.visits.length, 0);
+  const conflicts = (schedule?.days || []).flatMap(d => d.visits).filter(v => v.conflict).length;
+  const highlighted = (schedule?.days || []).flatMap(d => d.visits).filter(v => v.highlight).length;
+  document.getElementById('stats-row').innerHTML = `
+    <div class="stat-card"><div class="stat-label">Addresses</div><div class="stat-val">${listings.length}</div></div>
+    <div class="stat-card"><div class="stat-label">Open houses</div><div class="stat-val">${withOH}</div></div>
+    <div class="stat-card"><div class="stat-label">Conflicts</div><div class="stat-val" style="color:${conflicts?'var(--warn)':'var(--accent)'}">${conflicts}</div></div>
+    <div class="stat-card"><div class="stat-label">Top matches</div><div class="stat-val" style="color:var(--accent)">${highlighted}</div></div>`;
+
+  // Map
+  renderMap(listings);
+
+  // Schedule
+  const body = document.getElementById('schedule-body');
+  body.innerHTML = '';
+  if (schedule?.days?.length) {
+    schedule.days.forEach(day => {
+      const dayDiv = document.createElement('div');
+      dayDiv.className = 'day-block';
+      let html = `<div class="day-label">${day.date}</div>`;
+      day.visits.forEach(visit => {
+        html += `
+          <div class="visit-card ${visit.highlight ? 'highlight' : ''} ${visit.conflict ? 'conflict' : ''}">
+            <div class="visit-top">
+              <div class="visit-addr">${visit.address}</div>
+              <div class="visit-time">${visit.time || ''}</div>
+            </div>
+            <div class="visit-note">${visit.note || ''}</div>
+            <div class="badges">
+              ${visit.highlight ? `<span class="badge badge-highlight">⭐ Top match${visit.highlightReason ? ' · ' + visit.highlightReason : ''}</span>` : ''}
+              ${visit.conflict ? `<span class="badge badge-conflict">⚠ Time conflict${visit.conflictNote ? ' · ' + visit.conflictNote : ''}</span>` : ''}
+            </div>
+          </div>`;
+      });
+      if (day.routeTip) {
+        html += `<div class="route-tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6-3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-1.447-.894L15 9m0 8V9m0 0L9 7"/></svg>${day.routeTip}</div>`;
+      }
+      dayDiv.innerHTML = html;
+      body.appendChild(dayDiv);
+    });
+  } else {
+    body.innerHTML = '<p style="font-size:14px;color:var(--text3);padding:1rem 0;">No scheduled open houses found. Try the addresses below.</p>';
+  }
+
+  // No open house
+  const noOH = schedule?.noOpenHouse || [];
+  if (noOH.length) {
+    document.getElementById('no-oh-section').style.display = 'block';
+    document.getElementById('no-oh-list').innerHTML = noOH.map(item =>
+      `<div class="no-oh-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>${item}</div>`
+    ).join('');
+  }
+
+  // Tips
+  const tips = schedule?.tips || [];
+  if (tips.length) {
+    document.getElementById('tips-card').style.display = 'block';
+    document.getElementById('tips-list').innerHTML = tips.map((t, i) =>
+      `<div class="tip-item"><span class="tip-num">${i + 1}.</span><span>${t}</span></div>`
+    ).join('');
+  }
+}
+
+// ---- MAP (Leaflet + OpenStreetMap + OSRM routing) ----
+let leafletMap = null;
+let leafletRoute = null;
+
+async function renderMap(listings) {
+  const mapEl = document.getElementById('map');
+  const withCoords = listings.filter(l => l.lat && l.lng);
+
+  // Geocode any missing coords via Nominatim (free OSM geocoder)
+  for (const l of listings) {
+    if (!l.lat || !l.lng) {
+      const coords = await nominatimGeocode(l.address);
+      if (coords) { l.lat = coords.lat; l.lng = coords.lng; }
+    }
+  }
+
+  const plotable = listings.filter(l => l.lat && l.lng);
+
+  if (!plotable.length) {
+    mapEl.innerHTML = `<div class="map-placeholder">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+      <p>Could not geocode addresses for map</p></div>`;
+    return;
+  }
+
+  // Load Leaflet JS if not already loaded
+  if (!window.L) {
+    await loadScript('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js');
+  }
+
+  // Clear old map instance if re-rendering
+  if (leafletMap) {
+    leafletMap.remove();
+    leafletMap = null;
+  }
+  mapEl.innerHTML = '';
+  mapEl.style.height = '380px';
+
+  // Init map centered on first listing
+  const center = [plotable[0].lat, plotable[0].lng];
+  leafletMap = L.map('map', { zoomControl: true }).setView(center, 13);
+
+  // OpenStreetMap tiles — free, no key needed
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    maxZoom: 19
+  }).addTo(leafletMap);
+
+  // Custom numbered marker icon
+  function makeIcon(num, isHighlight) {
+    const color = isHighlight ? '#2C5F2E' : '#374151';
+    return L.divIcon({
+      className: '',
+      html: `<div style="
+        width:32px;height:32px;border-radius:50%;
+        background:${color};color:white;
+        display:flex;align-items:center;justify-content:center;
+        font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;
+        border:2px solid white;box-shadow:0 2px 6px rgba(0,0,0,0.3);
+      ">${num}</div>`,
+      iconSize: [32, 32],
+      iconAnchor: [16, 16],
+      popupAnchor: [0, -18]
+    });
+  }
+
+  const bounds = [];
+  plotable.forEach((l, i) => {
+    const isHighlight = false; // could wire to schedule highlight flag
+    const marker = L.marker([l.lat, l.lng], { icon: makeIcon(i + 1, isHighlight) });
+
+    const popupHtml = `
+      <div style="min-width:160px">
+        <strong style="font-size:13px">${l.address}</strong><br>
+        ${l.price ? `<span style="color:#2C5F2E;font-weight:600">${typeof l.price === 'number' ? '$' + l.price.toLocaleString() : l.price}</span><br>` : ''}
+        ${l.beds ? `${l.beds} bed · ${l.baths} bath` : ''}
+        ${l.sqft ? ` · ${Number(l.sqft).toLocaleString()} sqft` : ''}
+        ${l.openHouses?.length ? `<br><span style="color:#1E40AF;font-size:12px">📅 ${l.openHouses.length} open house${l.openHouses.length > 1 ? 's' : ''}</span>` : ''}
+      </div>`;
+
+    marker.bindPopup(popupHtml).addTo(leafletMap);
+    bounds.push([l.lat, l.lng]);
+  });
+
+  // Fit map to all markers
+  if (bounds.length > 1) {
+    leafletMap.fitBounds(bounds, { padding: [40, 40] });
+  }
+
+  // Draw driving route via OSRM (free, no key needed)
+  if (plotable.length > 1) {
+    await drawOSRMRoute(plotable);
+  }
+
+  document.getElementById('map-note').textContent =
+    `${plotable.length} location${plotable.length !== 1 ? 's' : ''} · OpenStreetMap`;
+}
+
+async function drawOSRMRoute(listings) {
+  try {
+    // OSRM public API — free, no key
+    const coords = listings.map(l => `${l.lng},${l.lat}`).join(';');
+    const url = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson`;
+    const resp = await fetch(url);
+    const data = await resp.json();
+
+    if (data.code !== 'Ok' || !data.routes?.[0]) return;
+
+    const geojson = data.routes[0].geometry;
+
+    if (leafletRoute) { leafletMap.removeLayer(leafletRoute); }
+
+    leafletRoute = L.geoJSON(geojson, {
+      style: {
+        color: '#2C5F2E',
+        weight: 3,
+        opacity: 0.7,
+        dashArray: '6, 4'
+      }
+    }).addTo(leafletMap);
+
+    // Update note with drive time
+    const mins = Math.round(data.routes[0].duration / 60);
+    const miles = (data.routes[0].distance * 0.000621371).toFixed(1);
+    document.getElementById('map-note').textContent =
+      `${listings.length} stops · ~${mins} min · ${miles} mi · OpenStreetMap`;
+
+  } catch (e) {
+    // Route drawing is optional — fail silently
+    console.warn('OSRM routing failed:', e.message);
+  }
+}
+
+async function nominatimGeocode(address) {
+  try {
+    // Nominatim — free OSM geocoder, 1 req/sec limit
+    const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(address)}&format=json&limit=1`;
+    const resp = await fetch(url, { headers: { 'Accept-Language': 'en' } });
+    const data = await resp.json();
+    if (data?.[0]) return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+  } catch (e) { /* silent */ }
+  return null;
+}
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = resolve; s.onerror = reject;
+    document.head.appendChild(s);
+  });
+}
+
+// ---- UI HELPERS ----
+function setLoading(show) {
+  document.getElementById('loading-panel').classList.toggle('show', show);
+  document.getElementById('submit-btn').disabled = show;
+  document.getElementById('results').style.display = 'none';
+  if (show) {
+    advanceStep(1);
+    document.getElementById('loading-panel').scrollIntoView({ behavior: 'smooth' });
+  }
+}
+
+function showError(msg) {
+  const el = document.getElementById('error-banner');
+  el.textContent = msg;
+  el.classList.toggle('show', !!msg);
+}
+
+function showStatus(msg) {
+  document.getElementById('status-text').textContent = msg;
+}
+</script>
+
+
+</body>
+</html>
